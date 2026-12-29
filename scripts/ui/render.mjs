@@ -1,0 +1,143 @@
+// Gera as imagens do README no estilo do GitHub: visão geral, cartões de projeto e atividade.
+import { TOKENS, LANG_FALLBACK, num, pt, width, wrap, icon, text, box, label, doc } from './primer.mjs';
+
+const MES = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
+const MES_LONGO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const pct1 = (n) => `${n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+const langColor = (name, color) => color || LANG_FALLBACK[name] || '#8b949e';
+
+/** Mês com mais contribuições entre os anos mostrados. */
+function peak(D) {
+  let best = null;
+  for (const yr of [2025, 2026]) (D.monthly[yr] ?? []).forEach((v, m) => { if (v != null && (!best || v > best.v)) best = { v, yr, m }; });
+  return best ?? { v: 0, yr: 2026, m: 0 };
+}
+
+/* --------------------------------- visão geral --------------------------------- */
+
+function visao(theme, D) {
+  const T = TOKENS[theme], W = 800, gap = 12, cw = (W - gap * 3) / 4, ch = 92;
+  const s = D.streaks, pk = peak(D);
+  const commits = D.repos.reduce((a, r) => a + r.commits, 0), prs = D.repos.reduce((a, r) => a + (r.prs ?? 0), 0);
+  const stats = [
+    { ic: 'pulse', label: 'Contribuições', big: pt(D.allTotal), sub: 'em todos os anos' },
+    { ic: 'flame', label: 'Maior sequência', big: String(s.best), unit: s.best === 1 ? 'dia seguido' : 'dias seguidos', sub: `sequência atual: ${s.current} ${s.current === 1 ? 'dia' : 'dias'}` },
+    { ic: 'repo', label: 'Repositórios ativos', big: String(D.repos.length), sub: `${pt(commits)} commits · ${pt(prs)} pull requests` },
+    { ic: 'calendar', label: 'Melhor mês', big: pt(pk.v), unit: 'contribuições', sub: `${MES_LONGO[pk.m]} de ${pk.yr}` },
+  ];
+  let body = '';
+  stats.forEach((c, i) => {
+    const x = i * (cw + gap);
+    body += box(x, 0, cw, ch, T) + icon(c.ic, x + 16, 15, 16, T.muted) + text(c.label, x + 40, 28, { size: 13, weight: 500, fill: T.muted });
+    body += text(c.big, x + 16, 64, { size: 28, weight: 600, fill: T.fg });
+    if (c.unit) body += text(c.unit, x + 16 + width(c.big, 28) + 6, 64, { size: 13, fill: T.muted });
+    body += text(c.sub, x + 16, 82, { size: 12, fill: T.muted });
+  });
+  // linguagens: barra segmentada e legenda, como na barra de linguagens do GitHub
+  const y0 = ch + gap, lh = 118, langs = D.langs.slice(0, 6), total = langs.reduce((a, l) => a + l.pct, 0) || 1;
+  body += box(0, y0, W, lh, T) + text('Linguagens', 16, y0 + 30, { size: 14, weight: 600, fill: T.fg });
+  body += text('pelos commits dos repositórios públicos', W - 16, y0 + 30, { size: 12, fill: T.muted, anchor: 'end' });
+  let x = 16, seg = '';
+  const bw = W - 32;
+  langs.forEach((l) => { const w = Math.max(3, (l.pct / total) * bw); seg += `<rect x="${num(x)}" y="${y0 + 44}" width="${num(w)}" height="8" fill="${langColor(l.name, l.color)}"/>`; x += w; });
+  body += `<clipPath id="lb"><rect x="16" y="${y0 + 44}" width="${bw}" height="8" rx="4"/></clipPath><g clip-path="url(#lb)">${seg}</g>`;
+  langs.forEach((l, i) => {
+    const lx = 16 + (i % 3) * 256, ly = y0 + 80 + Math.floor(i / 3) * 24;
+    body += `<circle cx="${lx + 5}" cy="${ly - 4}" r="5" fill="${langColor(l.name, l.color)}"/>${text(l.name, lx + 16, ly, { size: 12, weight: 600, fill: T.fg })}${text(pct1(l.pct / total * 100), lx + 16 + width(l.name, 12) + 8, ly, { size: 12, fill: T.muted })}`;
+  });
+  const H = y0 + lh;
+  const desc = `${pt(D.allTotal)} contribuições; maior sequência de ${s.best} dias, atual de ${s.current}; ${D.repos.length} repositórios ativos; linguagens: ${langs.map((l) => `${l.name} ${pct1(l.pct / total * 100)}`).join(', ')}.`;
+  return doc({ w: W, h: H, title: 'Visão geral', desc, body });
+}
+
+/* --------------------------------- cartão de projeto --------------------------------- */
+
+function projeto(theme, p, commits) {
+  const T = TOKENS[theme], W = 400, H = 140, bx = 4, by = 4, bw = W - 8, bh = H - 8, inner = bw - 32;
+  let body = box(bx, by, bw, bh, T) + icon('repo', bx + 16, by + 16, 16, T.muted);
+  const pub = label('Público', 0, 0, T);
+  let name = p.repo.startsWith('islan-max/') ? p.name : p.repo;
+  while (width(name, 14) > inner - 24 - pub.w - 8 && name.length > 3) name = name.slice(0, -2) + '…';
+  body += text(name, bx + 40, by + 28, { size: 14, weight: 600, fill: T.accent });
+  body += `<g transform="translate(${num(bx + bw - 16 - pub.w)} ${by + 14})">${pub.svg}</g>`;
+  wrap(p.desc, 12, inner, 3).forEach((ln, i) => { body += text(ln, bx + 16, by + 56 + i * 18, { size: 12, fill: T.muted }); });
+  // rodapé: linguagem, licença, commits, estrelas, demo (corta o que não couber)
+  const items = [];
+  if (p.lang) items.push({ w: 12 + 6 + width(p.lang.name, 12), draw: (x) => `<circle cx="${x + 5}" cy="${by + bh - 21}" r="5" fill="${langColor(p.lang.name, p.lang.color)}"/>${text(p.lang.name, x + 16, by + bh - 17, { fill: T.muted })}` });
+  if (p.license) items.push({ w: 20 + width(p.license, 12), draw: (x) => icon('law', x, by + bh - 28, 14, T.muted) + text(p.license, x + 20, by + bh - 17, { fill: T.muted }) });
+  if (commits) items.push({ w: 20 + width(`${commits} commits`, 12), draw: (x) => icon('git-commit', x, by + bh - 28, 14, T.muted) + text(`${commits} commits`, x + 20, by + bh - 17, { fill: T.muted }) });
+  if (p.stars > 0) items.push({ w: 20 + width(String(p.stars), 12), draw: (x) => icon('star', x, by + bh - 28, 14, T.muted) + text(String(p.stars), x + 20, by + bh - 17, { fill: T.muted }) });
+  if (p.homepage) items.push({ w: 20 + width('demo', 12), draw: (x) => icon('link-external', x, by + bh - 28, 14, T.accent) + text('demo', x + 20, by + bh - 17, { fill: T.accent }) });
+  let x = bx + 16;
+  for (const it of items) { if (x + it.w > bx + bw - 12) break; body += it.draw(x); x += it.w + 16; }
+  const d = `${p.desc} ${p.lang?.name ?? ''} ${p.license ?? ''} ${commits ? `${commits} commits` : ''}`.replace(/\s+/g, ' ').trim();
+  return doc({ w: W, h: H, title: `${p.repo}`, desc: d, body });
+}
+
+/* --------------------------------- atividade --------------------------------- */
+
+const DAY = 86400000;
+const utc = (s) => Date.parse(`${s}T00:00:00Z`);
+const iso = (t) => new Date(t).toISOString().slice(0, 10);
+const nice = (v) => { const e = 10 ** Math.floor(Math.log10(Math.max(v, 1))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
+
+function atividade(theme, D) {
+  const T = TOKENS[theme], W = 800, cell = 11, step = 14, cols = 53, gx = 46, gy = 56;
+  const last = D.days.at(-1)[0], dow = new Date(utc(last)).getUTCDay(), start = utc(last) - (52 * 7 + dow) * DAY;
+  const by = new Map(D.days);
+  const grid = [];
+  for (let i = 0; i < cols; i++) for (let r = 0; r < 7; r++) { const t = start + (i * 7 + r) * DAY; if (t > utc(last)) continue; grid.push({ i, r, t, n: by.get(iso(t)) ?? 0 }); }
+  const nz = grid.map((g) => g.n).filter((n) => n > 0).sort((a, b) => a - b), q = [0.25, 0.5, 0.75].map((p) => nz[Math.min(nz.length - 1, Math.floor(p * nz.length))] ?? 1);
+  const level = (n) => (n === 0 ? 0 : n <= q[0] ? 1 : n <= q[1] ? 2 : n <= q[2] ? 3 : 4);
+  const totalYear = grid.reduce((a, g) => a + g.n, 0);
+  const css = T.heat.map((c, i) => `.c${i}{fill:${c};stroke:${T.cellLine};stroke-width:1}`).join('')
+    + '.col{animation:fi .5s backwards;animation-delay:calc(var(--i)*14ms)}@keyframes fi{from{opacity:0}}'
+    + '.bar{transform-box:fill-box;transform-origin:50% 100%;animation:gr .7s ease-out backwards;animation-delay:calc(var(--i)*45ms)}@keyframes gr{from{transform:scaleY(0)}}';
+  let body = box(0, 0, W, 190, T) + text(`${pt(totalYear)} contribuições no último ano`, 16, 28, { size: 14, weight: 600, fill: T.fg });
+  // rótulos dos meses e dos dias da semana
+  let lastLabel = -9;
+  for (let i = 0; i < cols; i++) {
+    const first = grid.find((g) => g.i === i && new Date(g.t).getUTCDate() === 1);
+    if (first && i - lastLabel >= 3) { body += text(MES[new Date(first.t).getUTCMonth()].replace('.', ''), gx + i * step, gy - 8, { size: 10, fill: T.muted }); lastLabel = i; }
+  }
+  [['seg', 1], ['qua', 3], ['sex', 5]].forEach(([n, r]) => { body += text(n, 16, gy + r * step + 9, { size: 10, fill: T.muted }); });
+  for (let i = 0; i < cols; i++) {
+    const cells = grid.filter((g) => g.i === i).map((g) => `<rect class="c${level(g.n)}" x="${gx + i * step}" y="${gy + g.r * step}" width="${cell}" height="${cell}" rx="2"/>`).join('');
+    body += `<g class="col" style="--i:${i}">${cells}</g>`;
+  }
+  const ly = 178;
+  body += text('Menos', W - 16 - 5 * step - 32 - 36, ly, { size: 11, fill: T.muted });
+  T.heat.forEach((c, i) => { body += `<rect class="c${i}" x="${W - 16 - 36 - 5 * step + i * step}" y="${ly - 10}" width="${cell}" height="${cell}" rx="2"/>`; });
+  body += text('Mais', W - 16, ly, { size: 11, fill: T.muted, anchor: 'end' });
+
+  // contribuições por mês: duas barras por mês (2025 e 2026)
+  const y0 = 190 + 12, h2 = 200, px0 = 52, px1 = W - 16, top = y0 + 56, bot = y0 + 156, gw = (px1 - px0) / 12;
+  const all = [2025, 2026].flatMap((yr) => (D.monthly[yr] ?? []).filter((v) => v != null)), vmax = nice(Math.max(...all, 1));
+  body += box(0, y0, W, h2, T) + text('Contribuições por mês', 16, y0 + 28, { size: 14, weight: 600, fill: T.fg });
+  [['2025', T.bar25, W - 16 - 44 - 8 - 44], ['2026', T.bar26, W - 16 - 44]].forEach(([yr, c, lx]) => { body += `<rect x="${lx}" y="${y0 + 18}" width="10" height="10" rx="2" fill="${c}"/>${text(yr, lx + 16, y0 + 28, { size: 12, fill: T.muted })}`; });
+  [0, 0.5, 1].forEach((k) => { const gy2 = bot - k * (bot - top); body += `<path d="M${px0} ${num(gy2)}H${px1}" stroke="${T.border}" stroke-width="1"${k ? ' stroke-dasharray="3 3"' : ''}/>${text(pt(vmax * k), px0 - 8, gy2 + 4, { size: 10, fill: T.muted, anchor: 'end' })}`; });
+  const pk = peak(D);
+  for (let m = 0; m < 12; m++) {
+    const gx0 = px0 + m * gw + (gw - 41) / 2;
+    [[2025, T.bar25], [2026, T.bar26]].forEach(([yr, c], k) => {
+      const v = D.monthly[yr]?.[m];
+      if (v == null) return;
+      const h = Math.max(2, (v / vmax) * (bot - top)), x = gx0 + k * 21;
+      body += `<rect class="bar" style="--i:${m}" x="${num(x)}" y="${num(bot - h)}" width="20" height="${num(h)}" rx="2" fill="${c}"/>`;
+      if (yr === pk.yr && m === pk.m) body += text(pt(v), x + 10, bot - h - 6, { size: 11, weight: 600, fill: T.fg, anchor: 'middle' });
+    });
+    body += text(MES[m].replace('.', ''), px0 + m * gw + gw / 2, bot + 18, { size: 11, fill: T.muted, anchor: 'middle' });
+  }
+  const H = y0 + h2;
+  const m26 = D.monthly[2026] ?? [];
+  const desc = `${pt(totalYear)} contribuições nos últimos 12 meses. Melhor mês: ${MES_LONGO[pk.m]} de ${pk.yr}, com ${pt(pk.v)}. Total de 2026 até agora: ${pt(m26.filter((v) => v != null).reduce((a, v) => a + v, 0))}.`;
+  return doc({ w: W, h: H, title: 'Atividade', desc, css, body });
+}
+
+export function render(theme, D) {
+  const out = { visao: visao(theme, D) };
+  const commits = Object.fromEntries(D.repos.map((r) => [r.name, r.commits]));
+  for (const p of D.projects) out[`proj-${p.name}`] = projeto(theme, p, commits[p.name]);
+  out.atividade = atividade(theme, D);
+  return out;
+}

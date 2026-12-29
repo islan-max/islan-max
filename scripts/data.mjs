@@ -1,4 +1,6 @@
 // Busca os números do perfil na API GraphQL do GitHub. Precisa de GITHUB_TOKEN.
+import { PROJECTS } from './projects.mjs';
+
 const LOGIN = 'islan-max';
 
 async function gql(query, variables = {}) {
@@ -35,14 +37,28 @@ export function langShares(repos) {
     const total = r.langs.reduce((s, l) => s + l.size, 0);
     if (!total) continue;
     for (const l of r.langs) {
-      const cur = w.get(l.name) ?? { name: l.name, v: 0 };
+      const cur = w.get(l.name) ?? { name: l.name, color: l.color, v: 0 };
       cur.v += (r.commits * l.size) / total;
       w.set(l.name, cur);
     }
   }
   const all = [...w.values()];
   const sum = all.reduce((s, l) => s + l.v, 0) || 1;
-  return all.sort((a, b) => b.v - a.v).map((l) => ({ name: l.name, pct: (l.v / sum) * 100 }));
+  return all.sort((a, b) => b.v - a.v).map((l) => ({ name: l.name, color: l.color, pct: (l.v / sum) * 100 }));
+}
+
+/** Metadados públicos dos projetos em destaque. Repositório privado ou inexistente fica de fora. */
+export async function projectMeta() {
+  const q = PROJECTS.map((p, i) => {
+    const [owner, name] = p.repo.split('/');
+    return `r${i}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){name nameWithOwner isPrivate homepageUrl stargazerCount pushedAt licenseInfo{spdxId} primaryLanguage{name color}}`;
+  }).join('');
+  const data = await gql(`query{${q}}`);
+  return PROJECTS.flatMap((p, i) => {
+    const r = data[`r${i}`];
+    if (!r || r.isPrivate) return [];
+    return [{ repo: r.nameWithOwner, name: r.name, desc: p.desc, homepage: r.homepageUrl || null, stars: r.stargazerCount, pushedAt: r.pushedAt, license: r.licenseInfo?.spdxId ?? null, lang: r.primaryLanguage ?? null }];
+  });
 }
 
 export async function collect() {
@@ -51,7 +67,7 @@ export async function collect() {
     contributionsCollection{contributionYears}}}`, { l: LOGIN });
   const { user: y } = await gql(`query($l:String!){user(login:$l){contributionsCollection{
     commitContributionsByRepository(maxRepositories:25){contributions{totalCount}
-      repository{name nameWithOwner isPrivate primaryLanguage{name} languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}}
+      repository{name nameWithOwner isPrivate primaryLanguage{name} languages(first:8,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}}
     pullRequestContributionsByRepository(maxRepositories:25){contributions{totalCount} repository{nameWithOwner}}}}}`, { l: LOGIN });
   const years = u.contributionsCollection.contributionYears;
   const all = await gql(`query($l:String!){user(login:$l){${years.map((yr) => `y${yr}:contributionsCollection(from:"${yr}-01-01T00:00:00Z",to:"${yr}-12-31T23:59:59Z"){contributionCalendar{weeks{contributionDays{date contributionCount}}}}`).join('')}}}`, { l: LOGIN });
@@ -73,13 +89,14 @@ export async function collect() {
     .filter((r) => r.contributions.totalCount >= 3 && !r.repository.isPrivate) // nunca expor nome de repositório privado
     .map((r) => ({
       name: r.repository.name, commits: r.contributions.totalCount, prs: prs.get(r.repository.nameWithOwner) ?? 0,
-      langs: r.repository.languages.edges.map((e) => ({ name: e.node.name, size: e.size })),
+      langs: r.repository.languages.edges.map((e) => ({ name: e.node.name, color: e.node.color, size: e.size })),
     }))
     .sort((a, b) => b.commits - a.commits);
   return {
     allTotal: allDays.reduce((s, [, n]) => s + n, 0),
     streaks: streaks(allDays),
     langs: langShares(repos).slice(0, 6),
-    monthly, repos,
+    monthly, repos, days: allDays,
+    projects: await projectMeta(),
   };
 }

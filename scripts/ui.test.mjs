@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { render } from './ui/render.mjs';
+import { wrap, width } from './ui/primer.mjs';
+
+const days = Array.from({ length: 400 }, (_, i) => [new Date(Date.UTC(2025, 10, 1) + i * 86400000).toISOString().slice(0, 10), i % 5 === 0 ? 0 : (i * 7) % 23]);
+const D = {
+  allTotal: 120,
+  streaks: { best: 8, bestRange: ['2026-01-01', '2026-01-08'], current: 0, currentRange: null },
+  langs: [{ name: 'MDX', pct: 50 }, { name: 'TypeScript', color: '#3178c6', pct: 30 }, { name: 'Python', pct: 20 }],
+  monthly: { 2025: [null, null, null, 4, 10, 8, 12, 30, 20, 9, 15, 6], 2026: [10, 22, 18, 40, 25, 31, 12, 60, 90, 20, null, null] },
+  repos: [{ name: 'farol', commits: 9, prs: 2 }, { name: 'encaixe', commits: 5, prs: 0 }],
+  days,
+  projects: [
+    { repo: 'islan-max/farol', name: 'farol', desc: 'Revisão de pull request que ensina. '.repeat(8), homepage: 'https://x.dev', stars: 3, license: 'MIT', lang: { name: 'Python', color: '#3572A5' } },
+    { repo: 'Org/encaixe', name: 'encaixe', desc: 'Agenda.', homepage: null, stars: 0, license: null, lang: null },
+  ],
+};
+
+test('render: partes esperadas, SVG válido, sem NaN e leves, nos dois temas', () => {
+  for (const theme of ['light', 'dark']) {
+    const r = render(theme, D);
+    assert.deepEqual(Object.keys(r), ['visao', 'proj-farol', 'proj-encaixe', 'atividade']);
+    for (const [part, svg] of Object.entries(r)) {
+      assert.match(svg, /^<svg[\s>]/, part);
+      assert.doesNotMatch(svg, /NaN|undefined|null/, part);
+      assert.ok(svg.length < 100_000, `${part} tem ${svg.length} bytes`);
+    }
+  }
+});
+
+test('visão geral traz os números principais', () => {
+  const svg = render('light', D).visao;
+  for (const s of ['120', 'Maior sequência', '>8<', 'MDX', '50,0%']) assert.ok(svg.includes(s), s);
+});
+
+test('wrap: respeita a largura e corta com reticências', () => {
+  const lines = wrap('palavra '.repeat(60), 12, 200, 3);
+  assert.equal(lines.length, 3);
+  assert.ok(lines[2].endsWith('…'));
+  for (const l of lines) assert.ok(width(l, 12) <= 200 + 1, l);
+});
