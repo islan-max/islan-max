@@ -1,6 +1,6 @@
 <h3 align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/nome-dark.svg"><img alt="bazhish" src="assets/nome-light.svg" width="200"></picture></h3>
 
-<p align="center"><b>Programador com IA.</b> Uso inteligência artificial para criar sites, apps de desktop e ferramentas de linha de comando, do banco de dados à interface. Com testes, documentação e código aberto.</p>
+<p align="center"><b>Programador.</b> Crio sites, apps de desktop e ferramentas de linha de comando, do banco de dados à interface, com testes, documentação e código aberto. Uso IA como apoio no desenvolvimento.</p>
 
 <p>
   <picture><source media="(prefers-color-scheme: dark)" srcset="assets/stack-dark.svg"><img alt="Web: TypeScript, JavaScript, React, Next.js, Astro e CSS. Back-end e dados: Python, FastAPI, Express, PostgreSQL e Docker. Desktop e sistemas: Rust e PowerShell." src="assets/stack-light.svg" width="100%" align="top"></picture>
