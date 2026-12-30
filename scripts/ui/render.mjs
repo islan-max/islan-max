@@ -1,4 +1,5 @@
-// Gera as imagens do README no estilo do GitHub: visão geral, cartões de projeto e atividade.
+// Gera as imagens do README no estilo do GitHub: visão geral, stack, cartões de projeto, atividade e práticas.
+import { LOGOS } from './logos.mjs';
 import { TOKENS, LANG_FALLBACK, num, pt, width, wrap, icon, text, box, label, doc } from './primer.mjs';
 
 const MES = ['jan.', 'fev.', 'mar.', 'abr.', 'mai.', 'jun.', 'jul.', 'ago.', 'set.', 'out.', 'nov.', 'dez.'];
@@ -34,16 +35,21 @@ function visao(theme, D) {
     body += text(c.sub, x + 16, 82, { size: 12, fill: T.muted });
   });
   // linguagens: barra segmentada e legenda, como na barra de linguagens do GitHub
-  const y0 = ch + gap, lh = 118, langs = D.langs.slice(0, 6), total = langs.reduce((a, l) => a + l.pct, 0) || 1;
+  const y0 = ch + gap, lh = 92, langs = D.langs.slice(0, 6), total = langs.reduce((a, l) => a + l.pct, 0) || 1;
   body += box(0, y0, W, lh, T) + text('Linguagens', 16, y0 + 30, { size: 14, weight: 600, fill: T.fg });
   body += text('pelos commits dos repositórios públicos', W - 16, y0 + 30, { size: 12, fill: T.muted, anchor: 'end' });
   let x = 16, seg = '';
   const bw = W - 32;
   langs.forEach((l) => { const w = Math.max(3, (l.pct / total) * bw); seg += `<rect x="${num(x)}" y="${y0 + 44}" width="${num(w)}" height="8" fill="${langColor(l.name, l.color)}"/>`; x += w; });
   body += `<clipPath id="lb"><rect x="16" y="${y0 + 44}" width="${bw}" height="8" rx="4"/></clipPath><g clip-path="url(#lb)">${seg}</g>`;
-  langs.forEach((l, i) => {
-    const lx = 16 + (i % 3) * 256, ly = y0 + 80 + Math.floor(i / 3) * 24;
-    body += `<circle cx="${lx + 5}" cy="${ly - 4}" r="5" fill="${langColor(l.name, l.color)}"/>${text(l.name, lx + 16, ly, { size: 12, weight: 600, fill: T.fg })}${text(pct1(l.pct / total * 100), lx + 16 + width(l.name, 12) + 8, ly, { size: 12, fill: T.muted })}`;
+  // legenda em uma linha só, com o espaço que sobra dividido entre os itens
+  const legend = langs.map((l) => ({ ...l, p: pct1(l.pct / total * 100) })).map((l) => ({ ...l, w: 16 + width(l.name, 12) + 6 + width(l.p, 12) }));
+  const free = Math.min(40, (bw - legend.reduce((a, l) => a + l.w, 0)) / Math.max(1, legend.length - 1));
+  let lx = 16;
+  legend.forEach((l) => {
+    const ly = y0 + 76;
+    body += `<circle cx="${num(lx + 5)}" cy="${ly - 4}" r="5" fill="${langColor(l.name, l.color)}"/>${text(l.name, lx + 16, ly, { size: 12, weight: 600, fill: T.fg })}${text(l.p, lx + 16 + width(l.name, 12) + 6, ly, { size: 12, fill: T.muted })}`;
+    lx += l.w + free;
   });
   const H = y0 + lh;
   const desc = `${pt(D.allTotal)} contribuições; maior sequência de ${s.best} dias, atual de ${s.current}; ${D.repos.length} repositórios ativos; linguagens: ${langs.map((l) => `${l.name} ${pct1(l.pct / total * 100)}`).join(', ')}.`;
@@ -52,25 +58,30 @@ function visao(theme, D) {
 
 /* --------------------------------- cartão de projeto --------------------------------- */
 
-function projeto(theme, p, commits) {
-  const T = TOKENS[theme], W = 400, H = 140, bx = 4, by = 4, bw = W - 8, bh = H - 8, inner = bw - 32;
-  let body = box(bx, by, bw, bh, T) + icon('repo', bx + 16, by + 16, 16, T.muted);
+/** `side` 0 = coluna da esquerda, 1 = direita: a folga de 12px fica no meio e as bordas alinham com as outras caixas. */
+function projeto(theme, p, commits, side) {
+  const T = TOKENS[theme], W = 400, H = 124, bx = side * 6, by = 0, bw = W - 6, bh = H - 12, inner = bw - 32;
+  let body = p.focus
+    ? `<rect x="${bx + 2.5}" y="${by + 2.5}" width="${bw - 5}" height="${bh - 5}" rx="4" fill="none" stroke="${T.ring}" stroke-width="3"/><rect x="${bx + 0.5}" y="${by + 0.5}" width="${bw - 1}" height="${bh - 1}" rx="6" fill="none" stroke="${T.accent}"/>`
+    : box(bx, by, bw, bh, T);
+  body += icon('repo', bx + 16, by + 16, 16, p.focus ? T.accent : T.muted);
   const pub = label('Público', 0, 0, T);
   let name = p.repo.startsWith('islan-max/') ? p.name : p.repo;
   while (width(name, 14) > inner - 24 - pub.w - 8 && name.length > 3) name = name.slice(0, -2) + '…';
   body += text(name, bx + 40, by + 28, { size: 14, weight: 600, fill: T.accent });
   body += `<g transform="translate(${num(bx + bw - 16 - pub.w)} ${by + 14})">${pub.svg}</g>`;
-  wrap(p.desc, 12, inner, 3).forEach((ln, i) => { body += text(ln, bx + 16, by + 56 + i * 18, { size: 12, fill: T.muted }); });
+  wrap(p.desc, 12, inner, 2).forEach((ln, i) => { body += text(ln, bx + 16, by + 52 + i * 18, { size: 12, fill: T.muted }); });
   // rodapé: linguagem, licença, commits, estrelas, demo (corta o que não couber)
   const items = [];
   if (p.lang) items.push({ w: 12 + 6 + width(p.lang.name, 12), draw: (x) => `<circle cx="${x + 5}" cy="${by + bh - 21}" r="5" fill="${langColor(p.lang.name, p.lang.color)}"/>${text(p.lang.name, x + 16, by + bh - 17, { fill: T.muted })}` });
+  if (p.focus) items.push({ w: 20 + width('em foco', 12), draw: (x) => icon('goal', x, by + bh - 28, 14, T.success) + text('em foco', x + 20, by + bh - 17, { weight: 600, fill: T.success }) });
   if (p.license) items.push({ w: 20 + width(p.license, 12), draw: (x) => icon('law', x, by + bh - 28, 14, T.muted) + text(p.license, x + 20, by + bh - 17, { fill: T.muted }) });
   if (commits) items.push({ w: 20 + width(`${commits} commits`, 12), draw: (x) => icon('git-commit', x, by + bh - 28, 14, T.muted) + text(`${commits} commits`, x + 20, by + bh - 17, { fill: T.muted }) });
   if (p.stars > 0) items.push({ w: 20 + width(String(p.stars), 12), draw: (x) => icon('star', x, by + bh - 28, 14, T.muted) + text(String(p.stars), x + 20, by + bh - 17, { fill: T.muted }) });
   if (p.homepage) items.push({ w: 20 + width('demo', 12), draw: (x) => icon('link-external', x, by + bh - 28, 14, T.accent) + text('demo', x + 20, by + bh - 17, { fill: T.accent }) });
   let x = bx + 16;
   for (const it of items) { if (x + it.w > bx + bw - 12) break; body += it.draw(x); x += it.w + 16; }
-  const d = `${p.desc} ${p.lang?.name ?? ''} ${p.license ?? ''} ${commits ? `${commits} commits` : ''}`.replace(/\s+/g, ' ').trim();
+  const d = `${p.focus ? 'Em foco. ' : ''}${p.desc} ${p.lang?.name ?? ''} ${p.license ?? ''} ${commits ? `${commits} commits` : ''}`.replace(/\s+/g, ' ').trim();
   return doc({ w: W, h: H, title: `${p.repo}`, desc: d, body });
 }
 
@@ -106,12 +117,12 @@ function atividade(theme, D) {
     body += `<g class="col" style="--i:${i}">${cells}</g>`;
   }
   const ly = 178;
-  body += text('Menos', W - 16 - 5 * step - 32 - 36, ly, { size: 11, fill: T.muted });
-  T.heat.forEach((c, i) => { body += `<rect class="c${i}" x="${W - 16 - 36 - 5 * step + i * step}" y="${ly - 10}" width="${cell}" height="${cell}" rx="2"/>`; });
+  body += text('Menos', W - 16 - 32 - 5 * step - 3, ly, { size: 11, fill: T.muted, anchor: 'end' });
+  T.heat.forEach((c, i) => { body += `<rect class="c${i}" x="${W - 16 - 30 - 5 * step + i * step}" y="${ly - 10}" width="${cell}" height="${cell}" rx="2"/>`; });
   body += text('Mais', W - 16, ly, { size: 11, fill: T.muted, anchor: 'end' });
 
   // contribuições por mês: duas barras por mês (2025 e 2026)
-  const y0 = 190 + 12, h2 = 200, px0 = 52, px1 = W - 16, top = y0 + 56, bot = y0 + 156, gw = (px1 - px0) / 12;
+  const y0 = 190 + 12, h2 = 164, px0 = 52, px1 = W - 16, top = y0 + 50, bot = y0 + 132, gw = (px1 - px0) / 12;
   const all = [2025, 2026].flatMap((yr) => (D.monthly[yr] ?? []).filter((v) => v != null)), vmax = nice(Math.max(...all, 1));
   body += box(0, y0, W, h2, T) + text('Contribuições por mês', 16, y0 + 28, { size: 14, weight: 600, fill: T.fg });
   [['2025', T.bar25, W - 16 - 44 - 8 - 44], ['2026', T.bar26, W - 16 - 44]].forEach(([yr, c, lx]) => { body += `<rect x="${lx}" y="${y0 + 18}" width="10" height="10" rx="2" fill="${c}"/>${text(yr, lx + 16, y0 + 28, { size: 12, fill: T.muted })}`; });
@@ -134,10 +145,83 @@ function atividade(theme, D) {
   return doc({ w: W, h: H, title: 'Atividade', desc, css, body });
 }
 
-export function render(theme, D) {
-  const out = { visao: visao(theme, D) };
-  const commits = Object.fromEntries(D.repos.map((r) => [r.name, r.commits]));
-  for (const p of D.projects) out[`proj-${p.name}`] = projeto(theme, p, commits[p.name]);
-  out.atividade = atividade(theme, D);
+/* --------------------------------- nome, stack e práticas --------------------------------- */
+
+function nome(theme) {
+  const T = TOKENS[theme];
+  return doc({ w: 240, h: 48, title: 'bazhish', desc: 'bazhish', body: text('bazhish', 120, 36, { size: 38, weight: 600, fill: T.fg, anchor: 'middle' }) });
+}
+
+// `cols` é quantas colunas de itens cada caixa tem; todas ficam com duas linhas.
+const STACK = [
+  { ic: 'globe', title: 'Web', cols: 3, items: ['TypeScript', 'React', 'CSS', 'JavaScript', 'Next.js', 'Astro'] },
+  { ic: 'database', title: 'Back-end e dados', cols: 3, items: ['Python', 'FastAPI', 'Docker', 'PostgreSQL', 'Express'] },
+  { ic: 'device-desktop', title: 'Desktop e sistemas', cols: 1, items: ['Rust', 'PowerShell'] },
+];
+// Cor de cada logo [claro, escuro]; `under` pinta o vão das letras dos logos quadrados. Sem cor = cor do texto.
+const BRAND = {
+  TypeScript: { c: ['#3178c6', '#3178c6'], under: '#fff' }, JavaScript: { c: ['#f7df1e', '#f7df1e'], under: '#000' }, CSS: { c: ['#663399', '#8a4fc7'], under: '#fff' },
+  React: { c: ['#087ea4', '#58c4dc'] }, Astro: { c: ['#ff5a03', '#ff5a03'] }, Python: { c: ['#3776ab', '#5a9fd4'] }, FastAPI: { c: ['#009688', '#00b3a1'] },
+  PostgreSQL: { c: ['#4169e1', '#6f8ff0'] }, Docker: { c: ['#2496ed', '#2496ed'] }, Rust: { c: ['#ce422b', '#f0785a'] }, PowerShell: { c: ['#2f6fce', '#5391fe'] },
+};
+
+function logo(name, x, y, size, theme) {
+  const b = BRAND[name], fill = b ? b.c[theme === 'dark' ? 1 : 0] : TOKENS[theme].fg, k = size / 24;
+  return `<g transform="translate(${num(x)} ${num(y)}) scale(${k.toFixed(4)})">${b?.under ? `<rect x="1" y="1" width="22" height="22" rx="2" fill="${b.under}"/>` : ''}<path d="${LOGOS[name]}" fill="${fill}"/></g>`;
+}
+
+function stack(theme) {
+  const T = TOKENS[theme], W = 800, gap = 12, H = 104, w1 = 180, w3 = (W - gap * 2 - w1) / 2;
+  let body = '', x = 0;
+  for (const g of STACK) {
+    const w = g.cols === 1 ? w1 : w3;
+    body += box(x, 0, w, H, T) + icon(g.ic, x + 16, 15, 16, T.muted) + text(g.title, x + 40, 28, { size: 13, weight: 600, fill: T.fg });
+    const cw = Array.from({ length: g.cols }, (_, c) => Math.max(...g.items.filter((_, i) => i % g.cols === c).map((n) => 22 + width(n, 13))));
+    const free = g.cols > 1 ? (w - 32 - cw.reduce((a, v) => a + v, 0)) / (g.cols - 1) : 0;
+    if (free < 0) throw new Error(`stack: "${g.title}" não cabe na caixa`);
+    g.items.forEach((n, i) => {
+      const c = i % g.cols, ix = x + 16 + cw.slice(0, c).reduce((a, v) => a + v + free, 0), iy = 60 + Math.floor(i / g.cols) * 26;
+      body += logo(n, ix, iy - 12.5, 16, theme) + text(n, ix + 22, iy, { size: 13, fill: T.fg });
+    });
+    x += w + gap;
+  }
+  return doc({ w: W, h: H, title: 'Stack', desc: STACK.map((g) => `${g.title}: ${g.items.join(', ')}`).join('. '), body });
+}
+
+// Tabela arredondada fatiada em uma imagem por linha, para cada linha poder ter o próprio link no README.
+const PRATICAS = [
+  { id: 'testes', ic: 'beaker', nome: 'Testes automatizados', repo: 'encaixe', txt: 'mais de 220 testes, incluindo corrida pelo mesmo horário' },
+  { id: 'acessibilidade', ic: 'accessibility', nome: 'Acessibilidade', repo: 'encaixe', txt: 'WCAG 2.2 AA conferida com axe a cada alteração' },
+  { id: 'ci', ic: 'shield-check', nome: 'CI, segurança e versões', repo: 'farol', txt: 'integração contínua, CodeQL e releases' },
+  { id: 'docs', ic: 'book', nome: 'Documentação', repo: 'encaixe', txt: 'guia de uso, instalação, arquitetura e verificação' },
+  { id: 'licenca', ic: 'law', nome: 'Código aberto', repo: null, txt: 'licença MIT em todos os projetos acima' },
+];
+
+function linha(theme, { h, first, last, title, desc, inner }) {
+  const T = TOKENS[theme], W = 800, r = 6, b = h - 0.5;
+  const shape = first ? `M.5 ${h}V${r + 0.5}a${r} ${r} 0 0 1 ${r}-${r}H${W - r - 0.5}a${r} ${r} 0 0 1 ${r} ${r}V${h}`
+    : last ? `M.5 0V${b - r}a${r} ${r} 0 0 0 ${r} ${r}H${W - r - 0.5}a${r} ${r} 0 0 0 ${r}-${r}V0` : `M.5 0V${h}M${W - 0.5} 0V${h}`;
+  const line = last ? '' : `<path d="M0 ${b}H${W}" stroke="${T.border}"/>`;
+  return doc({ w: W, h, title, desc, body: `<path d="${shape}" fill="${first ? T.subtle : 'none'}" stroke="${T.border}"/>${line}${inner(T)}` });
+}
+
+function praticas(theme) {
+  const X = 260, out = {};
+  out['pratica-topo'] = linha(theme, { h: 36, first: true, title: 'Como eu trabalho', desc: 'Prática e onde dá para ver', inner: (T) => text('Prática', 16, 23, { size: 13, weight: 600, fill: T.fg }) + text('Onde dá para ver', X, 23, { size: 13, weight: 600, fill: T.fg }) });
+  PRATICAS.forEach((p, i) => {
+    out[`pratica-${p.id}`] = linha(theme, {
+      h: 38, last: i === PRATICAS.length - 1, title: p.nome, desc: `${p.repo ? `${p.repo}: ` : ''}${p.txt}`,
+      inner: (T) => icon(p.ic, 16, 11, 16, T.muted) + text(p.nome, 42, 24, { size: 13, weight: 600, fill: T.fg })
+        + (p.repo ? text(p.repo, X, 24, { size: 13, weight: 600, fill: T.accent }) : '') + text(p.txt, X + (p.repo ? 72 : 0), 24, { size: 13, fill: T.muted }),
+    });
+  });
   return out;
+}
+
+export function render(theme, D) {
+  const out = { nome: nome(theme), stack: stack(theme), visao: visao(theme, D) };
+  const commits = Object.fromEntries(D.repos.map((r) => [r.name, r.commits]));
+  D.projects.forEach((p, i) => { out[`proj-${p.name}`] = projeto(theme, p, commits[p.name], i % 2); });
+  out.atividade = atividade(theme, D);
+  return Object.assign(out, praticas(theme));
 }

@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PROJECTS } from './projects.mjs';
 import { render } from './ui/render.mjs';
 import { wrap, width } from './ui/primer.mjs';
 
@@ -12,7 +14,7 @@ const D = {
   repos: [{ name: 'farol', commits: 9, prs: 2 }, { name: 'encaixe', commits: 5, prs: 0 }],
   days,
   projects: [
-    { repo: 'islan-max/farol', name: 'farol', desc: 'Revisão de pull request que ensina. '.repeat(8), homepage: 'https://x.dev', stars: 3, license: 'MIT', lang: { name: 'Python', color: '#3572A5' } },
+    { repo: 'islan-max/farol', focus: true, name: 'farol', desc: 'Revisão de pull request que ensina. '.repeat(8), homepage: 'https://x.dev', stars: 3, license: 'MIT', lang: { name: 'Python', color: '#3572A5' } },
     { repo: 'Org/encaixe', name: 'encaixe', desc: 'Agenda.', homepage: null, stars: 0, license: null, lang: null },
   ],
 };
@@ -20,7 +22,7 @@ const D = {
 test('render: partes esperadas, SVG válido, sem NaN e leves, nos dois temas', () => {
   for (const theme of ['light', 'dark']) {
     const r = render(theme, D);
-    assert.deepEqual(Object.keys(r), ['visao', 'proj-farol', 'proj-encaixe', 'atividade']);
+    assert.deepEqual(Object.keys(r), ['nome', 'stack', 'visao', 'proj-farol', 'proj-encaixe', 'atividade', 'pratica-topo', 'pratica-testes', 'pratica-acessibilidade', 'pratica-ci', 'pratica-docs', 'pratica-licenca']);
     for (const [part, svg] of Object.entries(r)) {
       assert.match(svg, /^<svg[\s>]/, part);
       assert.doesNotMatch(svg, /NaN|undefined|null/, part);
@@ -32,6 +34,23 @@ test('render: partes esperadas, SVG válido, sem NaN e leves, nos dois temas', (
 test('visão geral traz os números principais', () => {
   const svg = render('light', D).visao;
   for (const s of ['120', 'Maior sequência', '>8<', 'MDX', '50,0%']) assert.ok(svg.includes(s), s);
+});
+
+test('só o projeto em foco ganha o selo e a borda azul', () => {
+  const r = render('dark', D);
+  assert.ok(r['proj-farol'].includes('em foco') && r['proj-farol'].includes('stroke="#4493f8"'));
+  assert.ok(!r['proj-encaixe'].includes('em foco') && !r['proj-encaixe'].includes('stroke="#4493f8"'));
+});
+
+test('README aponta só para imagens que o script gera, nos dois temas', async () => {
+  const md = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  const parts = Object.keys(render('light', { ...D, projects: PROJECTS.map((p) => ({ ...p, name: p.repo.split('/')[1], homepage: null, stars: 0, license: 'MIT', lang: null })) }));
+  const used = [...new Set([...md.matchAll(/assets\/([\w-]+)-(?:light|dark)\.svg/g)].map((m) => m[1]))];
+  assert.deepEqual(used.sort(), parts.sort());
+});
+
+test('descrições dos projetos cabem em 2 linhas, sem corte', () => {
+  for (const p of PROJECTS) assert.ok(!wrap(p.desc, 12, 362, 2).at(-1).endsWith('…'), p.repo);
 });
 
 test('wrap: respeita a largura e corta com reticências', () => {

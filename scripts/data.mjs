@@ -57,7 +57,7 @@ export async function projectMeta() {
   return PROJECTS.flatMap((p, i) => {
     const r = data[`r${i}`];
     if (!r || r.isPrivate) return [];
-    return [{ repo: r.nameWithOwner, name: r.name, desc: p.desc, homepage: r.homepageUrl || null, stars: r.stargazerCount, pushedAt: r.pushedAt, license: r.licenseInfo?.spdxId ?? null, lang: r.primaryLanguage ?? null }];
+    return [{ repo: r.nameWithOwner, name: r.name, desc: p.desc, focus: p.focus ?? false, homepage: r.homepageUrl || null, stars: r.stargazerCount, pushedAt: r.pushedAt, license: r.licenseInfo?.spdxId ?? null, lang: r.primaryLanguage ?? null }];
   });
 }
 

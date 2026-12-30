@@ -7,12 +7,12 @@ export const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Hel
 export const TOKENS = {
   light: {
     canvas: '#ffffff', fg: '#1f2328', muted: '#59636e', border: '#d1d9e0', accent: '#0969da', subtle: '#f6f8fa',
-    success: '#1a7f37', cellLine: 'rgba(31,35,40,.06)', neutral: '#818b981f',
+    success: '#1a7f37', ring: '#0969da33', cellLine: 'rgba(31,35,40,.06)', neutral: '#818b981f',
     heat: ['#ebedf0', '#aceebb', '#4ac26b', '#2da44e', '#116329'], bar25: '#8c959f', bar26: '#2da44e',
   },
   dark: {
     canvas: '#0d1117', fg: '#f0f6fc', muted: '#9198a1', border: '#3d444d', accent: '#4493f8', subtle: '#151b23',
-    success: '#3fb950', cellLine: 'rgba(255,255,255,.05)', neutral: '#656c7633',
+    success: '#3fb950', ring: '#4493f840', cellLine: 'rgba(255,255,255,.05)', neutral: '#656c7633',
     heat: ['#151b23', '#033a16', '#196c2e', '#2ea043', '#56d364'], bar25: '#6e7681', bar26: '#2ea043',
   },
 };
