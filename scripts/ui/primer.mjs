@@ -7,12 +7,12 @@ export const FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Hel
 export const TOKENS = {
   light: {
     canvas: '#ffffff', fg: '#1f2328', muted: '#59636e', border: '#d1d9e0', accent: '#0969da', subtle: '#f6f8fa',
-    success: '#1a7f37', ring: '#0969da33', cellLine: 'rgba(31,35,40,.06)', neutral: '#818b981f',
+    success: '#1a7f37', cellLine: 'rgba(31,35,40,.06)', neutral: '#818b981f',
     heat: ['#ebedf0', '#aceebb', '#4ac26b', '#2da44e', '#116329'], bar25: '#8c959f', bar26: '#2da44e',
   },
   dark: {
     canvas: '#0d1117', fg: '#f0f6fc', muted: '#9198a1', border: '#3d444d', accent: '#4493f8', subtle: '#151b23',
-    success: '#3fb950', ring: '#4493f840', cellLine: 'rgba(255,255,255,.05)', neutral: '#656c7633',
+    success: '#3fb950', cellLine: 'rgba(255,255,255,.05)', neutral: '#656c7633',
     heat: ['#151b23', '#033a16', '#196c2e', '#2ea043', '#56d364'], bar25: '#6e7681', bar26: '#2ea043',
   },
 };
@@ -69,12 +69,12 @@ export function box(x, y, w, h, T) {
 }
 
 /** Rótulo arredondado (Label do Primer), por exemplo "Público". Devolve o SVG e a largura. */
-export function label(str, x, y, T) {
+export function label(str, x, y, T, color) {
   const w = width(str, 12) + 16;
-  return { w, svg: `<rect x="${num(x + 0.5)}" y="${num(y + 0.5)}" width="${num(w - 1)}" height="19" rx="9.5" fill="none" stroke="${T.border}"/>${text(str, x + w / 2, y + 14, { size: 12, weight: 500, fill: T.muted, anchor: 'middle' })}` };
+  return { w, svg: `<rect x="${num(x + 0.5)}" y="${num(y + 0.5)}" width="${num(w - 1)}" height="19" rx="9.5" fill="none" stroke="${color ?? T.border}"/>${text(str, x + w / 2, y + 14, { size: 12, weight: 500, fill: color ?? T.muted, anchor: 'middle' })}` };
 }
 
-/** Documento SVG com título e descrição acessíveis. `css` é opcional. */
-export function doc({ w, h, title, desc, css = '', body }) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" font-family="${FONT}" role="img" aria-labelledby="t d"><title id="t">${esc(title)}</title><desc id="d">${esc(desc)}</desc>${css ? `<style>${css}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>` : ''}${body}</svg>`;
+/** Documento SVG com título e descrição acessíveis. `css` é opcional; `crop` [x, y, w, h] mostra só um recorte do desenho. */
+export function doc({ w, h, title, desc, css = '', crop = [0, 0, w, h], body }) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${crop[2]}" height="${crop[3]}" viewBox="${crop.join(' ')}" font-family="${FONT}" role="img" aria-labelledby="t d"><title id="t">${esc(title)}</title><desc id="d">${esc(desc)}</desc>${css ? `<style>${css}@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>` : ''}${body}</svg>`;
 }

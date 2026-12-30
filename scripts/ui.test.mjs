@@ -14,15 +14,15 @@ const D = {
   repos: [{ name: 'farol', commits: 9, prs: 2 }, { name: 'encaixe', commits: 5, prs: 0 }],
   days,
   projects: [
-    { repo: 'islan-max/farol', focus: true, name: 'farol', desc: 'Revisão de pull request que ensina. '.repeat(8), homepage: 'https://x.dev', stars: 3, license: 'MIT', lang: { name: 'Python', color: '#3572A5' } },
-    { repo: 'Org/encaixe', name: 'encaixe', desc: 'Agenda.', homepage: null, stars: 0, license: null, lang: null },
+    { repo: 'islan-max/farol', focus: true, name: 'farol', desc: 'Revisão de pull request que ensina. '.repeat(8), demo: 'https://x.dev', stars: 3, license: 'MIT', lang: { name: 'Python', color: '#3572A5' } },
+    { repo: 'Org/encaixe', name: 'encaixe', desc: 'Agenda.', demo: null, stars: 0, license: null, lang: null },
   ],
 };
 
 test('render: partes esperadas, SVG válido, sem NaN e leves, nos dois temas', () => {
   for (const theme of ['light', 'dark']) {
     const r = render(theme, D);
-    assert.deepEqual(Object.keys(r), ['nome', 'stack', 'visao', 'proj-farol', 'proj-encaixe', 'atividade', 'pratica-topo', 'pratica-testes', 'pratica-acessibilidade', 'pratica-ci', 'pratica-docs', 'pratica-licenca']);
+    assert.deepEqual(Object.keys(r), ['nome', 'stack', 'visao', 'proj-farol', 'proj-farol-pe', 'proj-farol-demo', 'proj-encaixe', 'proj-encaixe-pe', 'atividade', 'pratica-topo', 'pratica-testes', 'pratica-acessibilidade', 'pratica-ci', 'pratica-docs', 'pratica-licenca']);
     for (const [part, svg] of Object.entries(r)) {
       assert.match(svg, /^<svg[\s>]/, part);
       assert.doesNotMatch(svg, /NaN|undefined|null/, part);
@@ -44,13 +44,18 @@ test('só o projeto em foco ganha o selo e a borda azul', () => {
 
 test('README aponta só para imagens que o script gera, nos dois temas', async () => {
   const md = await readFile(new URL('../README.md', import.meta.url), 'utf8');
-  const parts = Object.keys(render('light', { ...D, projects: PROJECTS.map((p) => ({ ...p, name: p.repo.split('/')[1], homepage: null, stars: 0, license: 'MIT', lang: null })) }));
+  const parts = Object.keys(render('light', { ...D, projects: PROJECTS.map((p) => ({ ...p, name: p.repo.split('/')[1], stars: 0, license: 'MIT', lang: null })) }));
   const used = [...new Set([...md.matchAll(/assets\/([\w-]+)-(?:light|dark)\.svg/g)].map((m) => m[1]))];
   assert.deepEqual(used.sort(), parts.sort());
 });
 
 test('descrições dos projetos cabem em 2 linhas, sem corte', () => {
   for (const p of PROJECTS) assert.ok(!wrap(p.desc, 12, 362, 2).at(-1).endsWith('…'), p.repo);
+});
+
+test('README leva cada botão de demo para o endereço do projeto', async () => {
+  const md = await readFile(new URL('../README.md', import.meta.url), 'utf8');
+  for (const p of PROJECTS.filter((x) => x.demo)) assert.match(md, new RegExp(`<a href="${p.demo}"><picture><source [^>]*proj-${p.repo.split('/')[1]}-demo-dark`), p.repo);
 });
 
 test('wrap: respeita a largura e corta com reticências', () => {

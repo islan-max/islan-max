@@ -59,13 +59,13 @@ function visao(theme, D) {
 /* --------------------------------- cartão de projeto --------------------------------- */
 
 /** `side` 0 = coluna da esquerda, 1 = direita: a folga de 12px fica no meio e as bordas alinham com as outras caixas. */
-function projeto(theme, p, commits, side) {
+const CUT_X = 312, CUT_Y = 76; // onde o cartão é fatiado (78% da largura; linha acima do rodapé)
+function projeto(theme, p, commits, side, split) {
   const T = TOKENS[theme], W = 400, H = 124, bx = side * 6, by = 0, bw = W - 6, bh = H - 12, inner = bw - 32;
-  let body = p.focus
-    ? `<rect x="${bx + 2.5}" y="${by + 2.5}" width="${bw - 5}" height="${bh - 5}" rx="4" fill="none" stroke="${T.ring}" stroke-width="3"/><rect x="${bx + 0.5}" y="${by + 0.5}" width="${bw - 1}" height="${bh - 1}" rx="6" fill="none" stroke="${T.accent}"/>`
-    : box(bx, by, bw, bh, T);
+  const edge = p.focus ? T.accent : T.border;
+  let body = box(bx, by, bw, bh, { ...T, border: edge });
   body += icon('repo', bx + 16, by + 16, 16, p.focus ? T.accent : T.muted);
-  const pub = label('Público', 0, 0, T);
+  const pub = label('Público', 0, 0, T, p.focus ? T.accent : undefined);
   let name = p.repo.startsWith('islan-max/') ? p.name : p.repo;
   while (width(name, 14) > inner - 24 - pub.w - 8 && name.length > 3) name = name.slice(0, -2) + '…';
   body += text(name, bx + 40, by + 28, { size: 14, weight: 600, fill: T.accent });
@@ -78,11 +78,16 @@ function projeto(theme, p, commits, side) {
   if (p.license) items.push({ w: 20 + width(p.license, 12), draw: (x) => icon('law', x, by + bh - 28, 14, T.muted) + text(p.license, x + 20, by + bh - 17, { fill: T.muted }) });
   if (commits) items.push({ w: 20 + width(`${commits} commits`, 12), draw: (x) => icon('git-commit', x, by + bh - 28, 14, T.muted) + text(`${commits} commits`, x + 20, by + bh - 17, { fill: T.muted }) });
   if (p.stars > 0) items.push({ w: 20 + width(String(p.stars), 12), draw: (x) => icon('star', x, by + bh - 28, 14, T.muted) + text(String(p.stars), x + 20, by + bh - 17, { fill: T.muted }) });
-  if (p.homepage) items.push({ w: 20 + width('demo', 12), draw: (x) => icon('link-external', x, by + bh - 28, 14, T.accent) + text('demo', x + 20, by + bh - 17, { fill: T.accent }) });
   let x = bx + 16;
-  for (const it of items) { if (x + it.w > bx + bw - 12) break; body += it.draw(x); x += it.w + 16; }
+  for (const it of items) { if (x + it.w > (p.demo ? CUT_X : bx + bw - 12)) break; body += it.draw(x); x += it.w + 16; }
+  if (p.demo) { const dx = bx + bw - 16 - 20 - width('demo', 12); body += icon('link-external', dx, by + bh - 28, 14, T.accent) + text('demo', dx + 20, by + bh - 17, { fill: T.accent }); }
   const d = `${p.focus ? 'Em foco. ' : ''}${p.desc} ${p.lang?.name ?? ''} ${p.license ?? ''} ${commits ? `${commits} commits` : ''}`.replace(/\s+/g, ' ').trim();
-  return doc({ w: W, h: H, title: `${p.repo}`, desc: d, body });
+  const base = { w: W, h: H, title: p.repo, desc: d, body };
+  if (!split) return { '': doc(base) };
+  // fatias do mesmo desenho: o topo e o rodapé levam ao repositório; o canto do botão, à demo
+  const out = { '': doc({ ...base, crop: [0, 0, W, CUT_Y] }), '-pe': doc({ ...base, crop: [0, CUT_Y, p.demo ? CUT_X : W, H - CUT_Y] }) };
+  if (p.demo) out['-demo'] = doc({ ...base, title: `Demo de ${p.name}`, desc: p.demo, crop: [CUT_X, CUT_Y, W - CUT_X, H - CUT_Y] });
+  return out;
 }
 
 /* --------------------------------- atividade --------------------------------- */
@@ -152,11 +157,11 @@ function nome(theme) {
   return doc({ w: 240, h: 48, title: 'bazhish', desc: 'bazhish', body: text('bazhish', 120, 36, { size: 38, weight: 600, fill: T.fg, anchor: 'middle' }) });
 }
 
-// `cols` é quantas colunas de itens cada caixa tem; todas ficam com duas linhas.
+// Cada caixa tem duas linhas de itens. `grid` alinha em colunas; sem ele, cada linha fica centralizada.
 const STACK = [
-  { ic: 'globe', title: 'Web', cols: 3, items: ['TypeScript', 'React', 'CSS', 'JavaScript', 'Next.js', 'Astro'] },
-  { ic: 'database', title: 'Back-end e dados', cols: 3, items: ['Python', 'FastAPI', 'Docker', 'PostgreSQL', 'Express'] },
-  { ic: 'device-desktop', title: 'Desktop e sistemas', cols: 1, items: ['Rust', 'PowerShell'] },
+  { ic: 'globe', title: 'Web', grid: true, rows: [['TypeScript', 'React', 'CSS'], ['JavaScript', 'Next.js', 'Astro']] },
+  { ic: 'database', title: 'Back-end e dados', rows: [['Python', 'FastAPI', 'Docker'], ['PostgreSQL', 'Express']] },
+  { ic: 'device-desktop', title: 'Desktop e sistemas', rows: [['Rust'], ['PowerShell']] },
 ];
 // Cor de cada logo [claro, escuro]; `under` pinta o vão das letras dos logos quadrados. Sem cor = cor do texto.
 const BRAND = {
@@ -173,19 +178,20 @@ function logo(name, x, y, size, theme) {
 function stack(theme) {
   const T = TOKENS[theme], W = 800, gap = 12, H = 104, w1 = 180, w3 = (W - gap * 2 - w1) / 2;
   let body = '', x = 0;
-  for (const g of STACK) {
-    const w = g.cols === 1 ? w1 : w3;
-    body += box(x, 0, w, H, T) + icon(g.ic, x + 16, 15, 16, T.muted) + text(g.title, x + 40, 28, { size: 13, weight: 600, fill: T.fg });
-    const cw = Array.from({ length: g.cols }, (_, c) => Math.max(...g.items.filter((_, i) => i % g.cols === c).map((n) => 22 + width(n, 13))));
-    const free = g.cols > 1 ? (w - 32 - cw.reduce((a, v) => a + v, 0)) / (g.cols - 1) : 0;
-    if (free < 0) throw new Error(`stack: "${g.title}" não cabe na caixa`);
-    g.items.forEach((n, i) => {
-      const c = i % g.cols, ix = x + 16 + cw.slice(0, c).reduce((a, v) => a + v + free, 0), iy = 60 + Math.floor(i / g.cols) * 26;
-      body += logo(n, ix, iy - 12.5, 16, theme) + text(n, ix + 22, iy, { size: 13, fill: T.fg });
+  const iw = (n) => 22 + width(n, 13);
+  STACK.forEach((g, k) => {
+    const w = k === 2 ? w1 : w3, mid = x + w / 2, tx = mid - (24 + width(g.title, 13)) / 2;
+    body += box(x, 0, w, H, T) + icon(g.ic, tx, 15, 16, T.muted) + text(g.title, tx + 24, 28, { size: 13, weight: 600, fill: T.fg });
+    const col = g.grid ? g.rows[0].map((_, c) => Math.max(...g.rows.map((r) => iw(r[c])))) : null;
+    g.rows.forEach((r, j) => {
+      const ws = col ?? r.map(iw), sum = ws.reduce((a, v) => a + v, 0), gapX = r.length > 1 ? Math.min(28, (w - 32 - sum) / (r.length - 1)) : 0;
+      if (gapX < 0) throw new Error(`stack: "${g.title}" não cabe na caixa`);
+      let ix = mid - (sum + gapX * (r.length - 1)) / 2;
+      r.forEach((n, c) => { const iy = 60 + j * 26; body += logo(n, ix, iy - 12.5, 16, theme) + text(n, ix + 22, iy, { size: 13, fill: T.fg }); ix += ws[c] + gapX; });
     });
     x += w + gap;
-  }
-  return doc({ w: W, h: H, title: 'Stack', desc: STACK.map((g) => `${g.title}: ${g.items.join(', ')}`).join('. '), body });
+  });
+  return doc({ w: W, h: H, title: 'Stack', desc: STACK.map((g) => `${g.title}: ${g.rows.flat().join(', ')}`).join('. '), body });
 }
 
 // Tabela arredondada fatiada em uma imagem por linha, para cada linha poder ter o próprio link no README.
@@ -221,7 +227,10 @@ function praticas(theme) {
 export function render(theme, D) {
   const out = { nome: nome(theme), stack: stack(theme), visao: visao(theme, D) };
   const commits = Object.fromEntries(D.repos.map((r) => [r.name, r.commits]));
-  D.projects.forEach((p, i) => { out[`proj-${p.name}`] = projeto(theme, p, commits[p.name], i % 2); });
+  D.projects.forEach((p, i) => {
+    const split = Boolean(p.demo || D.projects[i ^ 1]?.demo); // os dois cartões da mesma linha são fatiados juntos
+    for (const [k, svg] of Object.entries(projeto(theme, p, commits[p.name], i % 2, split))) out[`proj-${p.name}${k}`] = svg;
+  });
   out.atividade = atividade(theme, D);
   return Object.assign(out, praticas(theme));
 }

@@ -51,13 +51,13 @@ export function langShares(repos) {
 export async function projectMeta() {
   const q = PROJECTS.map((p, i) => {
     const [owner, name] = p.repo.split('/');
-    return `r${i}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){name nameWithOwner isPrivate homepageUrl stargazerCount pushedAt licenseInfo{spdxId} primaryLanguage{name color}}`;
+    return `r${i}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){name nameWithOwner isPrivate stargazerCount pushedAt licenseInfo{spdxId} primaryLanguage{name color}}`;
   }).join('');
   const data = await gql(`query{${q}}`);
   return PROJECTS.flatMap((p, i) => {
     const r = data[`r${i}`];
     if (!r || r.isPrivate) return [];
-    return [{ repo: r.nameWithOwner, name: r.name, desc: p.desc, focus: p.focus ?? false, homepage: r.homepageUrl || null, stars: r.stargazerCount, pushedAt: r.pushedAt, license: r.licenseInfo?.spdxId ?? null, lang: r.primaryLanguage ?? null }];
+    return [{ repo: r.nameWithOwner, name: r.name, desc: p.desc, focus: p.focus ?? false, demo: p.demo ?? null, stars: r.stargazerCount, pushedAt: r.pushedAt, license: r.licenseInfo?.spdxId ?? null, lang: r.primaryLanguage ?? null }];
   });
 }
 
